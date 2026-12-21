@@ -5,9 +5,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - name: Descargar código
         uses: actions/checkout@v4
@@ -79,7 +83,15 @@ jobs:
       - name: Ejecutar pruebas
         run: flutter test
       - name: Compilar APK independiente
-        run: flutter build apk --release
+        timeout-minutes: 30
+        run: |
+          flutter build apk --release --verbose
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          test -s "$APK"
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)
+          test -n "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.tudoctorfamiliar.v8.tu_doctor_familiar.v811'"
+          "$AAPT" dump badging "$APK" | grep -F "application-label:'TU DOCTOR FAMILIAR 8.1.1'"
       - name: Guardar APK V8.1.1
         uses: actions/upload-artifact@v4
         with:
