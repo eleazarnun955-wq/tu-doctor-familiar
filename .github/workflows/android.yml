@@ -1,7 +1,7 @@
 name: Android APK
 on:
   push:
-    branches: [main, doctor-familiar-2.0, doctor-familiar-3.0, doctor-familiar-4.0, doctor-familiar-5.0, doctor-familiar-6.0, doctor-familiar-8.0, doctor-familiar-8.1]
+    branches: [main, doctor-familiar-2.0, doctor-familiar-3.0, doctor-familiar-4.0, doctor-familiar-5.0, doctor-familiar-6.0, doctor-familiar-8.0, doctor-familiar-8.1, doctor-familiar-8.1.1]
   workflow_dispatch:
 permissions:
   contents: write
@@ -37,7 +37,7 @@ jobs:
               if permission not in s:
                   pos = s.find('>', s.find('<manifest')) + 1
                   s = s[:pos] + '\n' + line + s[pos:]
-          s = re.sub(r'android:label="[^"]+"', 'android:label="TU DOCTOR FAMILIAR 8.1"', s, count=1)
+          s = re.sub(r'android:label="[^"]+"', 'android:label="TU DOCTOR FAMILIAR 8.1.1"', s, count=1)
           receivers = '''
                   <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
                   <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
@@ -55,7 +55,7 @@ jobs:
           gradle = Path('android/app/build.gradle')
           if gradle.exists():
               g = gradle.read_text()
-              g = re.sub(r'applicationId "[^"]+"', 'applicationId "com.tudoctorfamiliar.v8.tu_doctor_familiar"', g)
+              g = re.sub(r'applicationId "[^"]+"', 'applicationId "com.tudoctorfamiliar.v8.tu_doctor_familiar.v811"', g)
               g = re.sub(r'compileOptions\s*\{', 'compileOptions {\n        coreLibraryDesugaringEnabled true', g, count=1) if 'compileOptions' in g else g
               if 'coreLibraryDesugaringEnabled' not in g:
                   g = g.replace('android {', 'android {\n    compileOptions {\n        coreLibraryDesugaringEnabled true\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }', 1)
@@ -65,7 +65,7 @@ jobs:
           gradle_kts = Path('android/app/build.gradle.kts')
           if gradle_kts.exists():
               g = gradle_kts.read_text()
-              g = re.sub(r'applicationId = "[^"]+"', 'applicationId = "com.tudoctorfamiliar.v8.tu_doctor_familiar"', g)
+              g = re.sub(r'applicationId = "[^"]+"', 'applicationId = "com.tudoctorfamiliar.v8.tu_doctor_familiar.v811"', g)
               if 'isCoreLibraryDesugaringEnabled' not in g:
                   g = g.replace('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17', 1)
               if 'coreLibraryDesugaring(' not in g:
@@ -83,7 +83,7 @@ jobs:
       - name: Guardar APK V8.1
         uses: actions/upload-artifact@v4
         with:
-          name: TU-DOCTOR-FAMILIAR-8.1-Android
+          name: TU-DOCTOR-FAMILIAR-8.1.1-Android
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 30
@@ -92,10 +92,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk TU-DOCTOR-FAMILIAR-8.1.apk
-          if gh release view v8.1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          cp build/app/outputs/flutter-apk/app-release.apk TU-DOCTOR-FAMILIAR-8.1.1.apk
+          if gh release view v8.1.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload v8.1.0 TU-DOCTOR-FAMILIAR-8.1.apk --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit v8.1.0 --title "TU DOCTOR FAMILIAR 8.1" --notes "Versión 8.1: captura local de fotografías de recetas y estudios. Aplicación gratuita de seguimiento personal y educación para la salud. No sustituye la atención médica, no diagnostica, no prescribe, no calcula dosis ni modifica tratamientos. Los registros se almacenan localmente en el dispositivo y no se sincronizan automáticamente entre dispositivos. Consulta siempre con un profesional de salud. No uses la aplicación para atender emergencias. La compilación automatizada no sustituye las pruebas funcionales en dispositivos reales." --latest --repo "$GITHUB_REPOSITORY"
+            gh release edit v8.1.0 --title "TU DOCTOR FAMILIAR 8.1" --notes "Versión 8.1.1: captura local de fotografías de recetas y estudios. Aplicación gratuita de seguimiento personal y educación para la salud. No sustituye la atención médica, no diagnostica, no prescribe, no calcula dosis ni modifica tratamientos. Los registros se almacenan localmente en el dispositivo y no se sincronizan automáticamente entre dispositivos. Consulta siempre con un profesional de salud. No uses la aplicación para atender emergencias. La compilación automatizada no sustituye las pruebas funcionales en dispositivos reales." --latest --repo "$GITHUB_REPOSITORY"
           else
             gh release create v8.1.0 TU-DOCTOR-FAMILIAR-8.1.apk --title "TU DOCTOR FAMILIAR 8.1" --notes "Versión 8.1: captura local de fotografías de recetas y estudios. Aplicación gratuita de seguimiento personal y educación para la salud. No sustituye la atención médica, no diagnostica, no prescribe, no calcula dosis ni modifica tratamientos. Los registros se almacenan localmente en el dispositivo y no se sincronizan automáticamente entre dispositivos. Consulta siempre con un profesional de salud. No uses la aplicación para atender emergencias. La compilación automatizada no sustituye las pruebas funcionales en dispositivos reales." --target "$GITHUB_SHA" --latest --repo "$GITHUB_REPOSITORY"
           fi
