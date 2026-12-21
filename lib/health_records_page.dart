@@ -233,17 +233,18 @@ class _HealthRecordsPageState extends State<HealthRecordsPage> {
         const Text('Anota las instrucciones de tu profesional. No cambies dosis ni horarios por indicación de esta app.'),
         FilledButton.icon(onPressed: () => _add('medicines'), icon: const Icon(Icons.add), label: const Text('Agregar medicamento')),
         if (medicines.isEmpty) _empty('Sin medicamentos registrados.'),
-        ...medicines.map((m) => Card(color: const Color(0xFFF3F8F8), child: ListTile(
-          title: Text(m['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text(m['instruction'].toString() + '\nTomas anotadas: ' + ((m['taken'] as List? ?? []).length).toString()),
-          isThreeLine: true,
-          trailing: Wrap(spacing: 0, children: [
-            IconButton(tooltip: 'Tomar foto de receta', onPressed: () => _capturePhoto('receta', m), icon: const Icon(Icons.camera_alt_outlined)),
-            IconButton(tooltip: 'Anotar toma', onPressed: () => _logTaken(m), icon: const Icon(Icons.check_circle_outline)),
-          ]),
-          ),
-          if ((m['photoPath'] ?? '').toString().isNotEmpty) _photoPreview(m),
-        ))),
+        ...medicines.map((m) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Card(color: const Color(0xFFF3F8F8), child: ListTile(
+            title: Text(m['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(m['instruction'].toString() + '\nTomas anotadas: ' + ((m['taken'] as List? ?? []).length).toString()),
+            isThreeLine: true,
+            trailing: Wrap(spacing: 0, children: [
+              IconButton(tooltip: 'Tomar foto de receta', onPressed: () => _capturePhoto('receta', m), icon: const Icon(Icons.camera_alt_outlined)),
+              IconButton(tooltip: 'Anotar toma', onPressed: () => _logTaken(m), icon: const Icon(Icons.check_circle_outline)),
+            ]),
+          )),
+          _photoPreview(m),
+        ])),
       ]),
       _section('Laboratorios y estudios', Icons.biotech_outlined, [
         FilledButton.icon(onPressed: () => _add('labs'), icon: const Icon(Icons.add), label: const Text('Agregar resultado')),
