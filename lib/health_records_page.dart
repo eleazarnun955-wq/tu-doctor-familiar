@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'core/secure_vault.dart';
 
 /// Expediente V6: registros complementarios protegidos y separados por paciente.
@@ -120,6 +123,44 @@ class _HealthRecordsPageState extends State<HealthRecordsPage> {
     await _save();
   }
 
+  Future<void> _capturePhoto(String kind, Map<String,dynamic> item) async {
+    try {
+      final picker = ImagePicker();
+      final photo = await picker.pickImage(source: ImageSource.camera, imageQuality: 82, maxWidth: 1800);
+      if (photo == null) return;
+      final directory = await getApplicationDocumentsDirectory();
+      final folder = Directory('${directory.path}/medical_photos');
+      if (!await folder.exists()) await folder.create(recursive: true);
+      final fileName = 'photo_${DateTime.now().microsecondsSinceEpoch}.jpg';
+      final saved = await File(photo.path).copy('${folder.path}/$fileName');
+      item['photoPath'] = saved.path;
+      item['photoKind'] = kind;
+      setState(() {});
+      await _save();
+      _msg('Foto guardada en el expediente de este paciente.');
+    } catch (_) {
+      _msg('No se pudo tomar o guardar la foto. Revisa el permiso de cámara y el espacio disponible.');
+    }
+  }
+
+  Widget _photoPreview(Map<String,dynamic> item) {
+    final path = (item['photoPath'] ?? '').toString();
+    if (path.isEmpty || !File(path).existsSync()) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: InkWell(
+        onTap: () => showDialog<void>(context: context, builder: (ctx) => Dialog(
+          child: InteractiveViewer(child: Image.file(File(path), fit: BoxFit.contain)),
+        )),
+        child: Row(children: [
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.file(File(path), width: 64, height: 64, fit: BoxFit.cover)),
+          const SizedBox(width: 8),
+          const Text('Ver foto adjunta', style: TextStyle(color: Color(0xFF087E8B), fontWeight: FontWeight.w600)),
+        ]),
+      ),
+    );
+  }
+
   Future<void> _logTaken(Map<String,dynamic> item) async {
     final list = List<String>.from((item['taken'] as List? ?? []).map((e) => e.toString()));
     list.insert(0, DateTime.now().toIso8601String());
@@ -196,13 +237,21 @@ class _HealthRecordsPageState extends State<HealthRecordsPage> {
           title: Text(m['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(m['instruction'].toString() + '\nTomas anotadas: ' + ((m['taken'] as List? ?? []).length).toString()),
           isThreeLine: true,
-          trailing: IconButton(tooltip: 'Anotar toma', onPressed: () => _logTaken(m), icon: const Icon(Icons.check_circle_outline)),
+          trailing: Wrap(spacing: 0, children: [
+            IconButton(tooltip: 'Tomar foto de receta', onPressed: () => _capturePhoto('receta', m), icon: const Icon(Icons.camera_alt_outlined)),
+            IconButton(tooltip: 'Anotar toma', onPressed: () => _logTaken(m), icon: const Icon(Icons.check_circle_outline)),
+          ]),
+          ),
+          if ((m['photoPath'] ?? '').toString().isNotEmpty) _photoPreview(m),
         ))),
       ]),
       _section('Laboratorios y estudios', Icons.biotech_outlined, [
         FilledButton.icon(onPressed: () => _add('labs'), icon: const Icon(Icons.add), label: const Text('Agregar resultado')),
         if (labs.isEmpty) _empty('Sin resultados registrados.'),
-        ...labs.take(20).map((r) => ListTile(contentPadding: EdgeInsets.zero, title: Text(r['name'].toString() + ': ' + r['value'].toString()), subtitle: Text((r['studyDate'] ?? '').toString().isEmpty ? _date(r['date']) : r['studyDate'].toString() + ' · ' + (r['note'] ?? '').toString()))),
+        ...labs.take(20).map((r) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ListTile(contentPadding: EdgeInsets.zero, title: Text(r['name'].toString() + ': ' + r['value'].toString()), subtitle: Text((r['studyDate'] ?? '').toString().isEmpty ? _date(r['date']) : r['studyDate'].toString() + ' · ' + (r['note'] ?? '').toString()), trailing: IconButton(tooltip: 'Tomar foto del estudio', onPressed: () => _capturePhoto('estudio', r), icon: const Icon(Icons.camera_alt_outlined))),
+          _photoPreview(r),
+        ])),
       ]),
       _section('Resumen', Icons.insights_outlined, [
         Text('Registros: ' + pressure.length.toString() + ' de presión · ' + body.length.toString() + ' de peso · ' + symptoms.length.toString() + ' síntomas · ' + medicines.length.toString() + ' medicamentos · ' + labs.length.toString() + ' estudios.'),
