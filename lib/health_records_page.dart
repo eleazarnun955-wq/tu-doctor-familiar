@@ -123,21 +123,59 @@ class _HealthRecordsPageState extends State<HealthRecordsPage> {
     await _save();
   }
 
-  Future<void> _capturePhoto(String kind, Map<String,dynamic> item) async {
+  Future<String?> _pickAndStorePhoto(ImageSource source) async {
+    final picker = ImagePicker();
+    final photo = await picker.pickImage(source: source, imageQuality: 82, maxWidth: 1800);
+    if (photo == null) return null;
+    final directory = await getApplicationDocumentsDirectory();
+    final folder = Directory('${directory.path}/medical_photos');
+    if (!await folder.exists()) await folder.create(recursive: true);
+    final fileName = 'photo_${DateTime.now().microsecondsSinceEpoch}.jpg';
+    final saved = await File(photo.path).copy('${folder.path}/$fileName');
+    return saved.path;
+  }
+
+  Future<void> _capturePhoto(String kind, Map<String,dynamic> item, {ImageSource source = ImageSource.camera}) async {
     try {
-      final picker = ImagePicker();
-      final photo = await picker.pickImage(source: ImageSource.camera, imageQuality: 82, maxWidth: 1800);
-      if (photo == null) return;
-      final directory = await getApplicationDocumentsDirectory();
-      final folder = Directory('${directory.path}/medical_photos');
-      if (!await folder.exists()) await folder.create(recursive: true);
-      final fileName = 'photo_${DateTime.now().microsecondsSinceEpoch}.jpg';
-      final saved = await File(photo.path).copy('${folder.path}/$fileName');
-      item['photoPath'] = saved.path;
+      final path = await _pickAndStorePhoto(source);
+      if (path == null) return;
+      item['photoPath'] = path;
       item['photoKind'] = kind;
       setState(() {});
       await _save();
       _msg('Foto guardada en el expediente de este paciente.');
+    } catch (_) {
+      _msg('No se pudo tomar o guardar la foto. Revisa el permiso de cámara y el espacio disponible.');
+    }
+  }
+
+  Future<void> _createPhotoRecord(String kind, ImageSource source) async {
+    final isMedicine = kind == 'receta';
+    final name = await _ask(
+      isMedicine ? 'Fotografiar receta' : 'Fotografiar estudio',
+      isMedicine ? 'Nombre del medicamento o receta' : 'Nombre del estudio médico',
+    );
+    if (name == null || name.isEmpty) return;
+    try {
+      final path = await _pickAndStorePhoto(source);
+      if (path == null) return;
+      final item = <String,dynamic>{
+        'patient': patient,
+        'date': DateTime.now().toIso8601String(),
+        'name': name,
+        'photoPath': path,
+        'photoKind': kind,
+      };
+      if (isMedicine) {
+        item.addAll({'instruction': 'Consultar receta adjunta', 'schedule': '', 'taken': <String>[]});
+        records['medicines']!.insert(0, item);
+      } else {
+        item.addAll({'value': 'Pendiente de transcribir', 'studyDate': '', 'note': ''});
+        records['labs']!.insert(0, item);
+      }
+      setState(() {});
+      await _save();
+      _msg(isMedicine ? 'Receta fotografiada y guardada en este perfil.' : 'Estudio fotografiado y guardado en este perfil.');
     } catch (_) {
       _msg('No se pudo tomar o guardar la foto. Revisa el permiso de cámara y el espacio disponible.');
     }
@@ -232,6 +270,11 @@ class _HealthRecordsPageState extends State<HealthRecordsPage> {
       _section('Medicamentos indicados', Icons.medication_outlined, [
         const Text('Anota las instrucciones de tu profesional. No cambies dosis ni horarios por indicación de esta app.'),
         FilledButton.icon(onPressed: () => _add('medicines'), icon: const Icon(Icons.add), label: const Text('Agregar medicamento')),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          OutlinedButton.icon(onPressed: () => _createPhotoRecord('receta', ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Fotografiar receta')),
+          OutlinedButton.icon(onPressed: () => _createPhotoRecord('receta', ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Elegir de galería')),
+        ]),
         if (medicines.isEmpty) _empty('Sin medicamentos registrados.'),
         ...medicines.map((m) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Card(color: const Color(0xFFF3F8F8), child: ListTile(
@@ -248,6 +291,11 @@ class _HealthRecordsPageState extends State<HealthRecordsPage> {
       ]),
       _section('Laboratorios y estudios', Icons.biotech_outlined, [
         FilledButton.icon(onPressed: () => _add('labs'), icon: const Icon(Icons.add), label: const Text('Agregar resultado')),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          OutlinedButton.icon(onPressed: () => _createPhotoRecord('estudio', ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Fotografiar estudio')),
+          OutlinedButton.icon(onPressed: () => _createPhotoRecord('estudio', ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Elegir de galería')),
+        ]),
         if (labs.isEmpty) _empty('Sin resultados registrados.'),
         ...labs.take(20).map((r) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ListTile(contentPadding: EdgeInsets.zero, title: Text(r['name'].toString() + ': ' + r['value'].toString()), subtitle: Text((r['studyDate'] ?? '').toString().isEmpty ? _date(r['date']) : r['studyDate'].toString() + ' · ' + (r['note'] ?? '').toString()), trailing: IconButton(tooltip: 'Tomar foto del estudio', onPressed: () => _capturePhoto('estudio', r), icon: const Icon(Icons.camera_alt_outlined))),
